@@ -122,7 +122,11 @@ function resolutionPrompt(session, players, rolls) {
     return `${p.name} (${CLASSES[p.class].name}): escolheu "${r.opcao}" | d20: ${r.roll} ${r.modifier >= 0 ? "+" : ""}${r.modifier} = ${r.total} | PV: ${p.hp}/${p.maxHp}`;
   }).join("\n");
 
-  return `Situação: "${session.current_situation}"
+  const historyContext = session.history?.length > 0
+    ? `Histórico da aventura:\n${session.history.join("\n")}\n\n`
+    : "";
+
+  return `${historyContext}Situação: "${session.current_situation}"
 
 Opções disponíveis:
 1. ${session.current_choices[0]}
@@ -184,7 +188,7 @@ async function resolveTurn(chatId, session) {
           { role: "system", content: narratorSystem() },
           { role: "user", content: resolutionPrompt(session, playerStates, rolls) },
         ],
-        max_tokens: 900,
+        max_tokens: 600,
       }),
     });
 
@@ -226,9 +230,13 @@ async function resolveTurn(chatId, session) {
     }
 
     // Next turn
+    const historyEntry = `Turno ${session.turn}: ${session.current_situation.slice(0, 80)} → ${result.narrativa.slice(0, 120)}`;
+    const updatedHistory = [...(session.history || []), historyEntry].slice(-4);
+
     const updatedSession = {
       ...session,
       turn: session.turn + 1,
+      history: updatedHistory,
       current_situation: result.nova_situacao,
       current_choices: result.opcoes,
       choices_made: {},
@@ -241,7 +249,12 @@ async function resolveTurn(chatId, session) {
 
   } catch (err) {
     console.error(err);
-    await sendMessage(chatId, "O narrador perdeu o fio à meada. Tenta novamente.");
+    const failedSession = await redisGet(`rpg:session:${chatId}`);
+    if (failedSession) {
+      failedSession.choices_made = {};
+      await redisSet(`rpg:session:${chatId}`, failedSession);
+    }
+    await sendMessage(chatId, "O narrador perdeu o fio à meada. Podes tentar de novo — responde com 1, 2 ou 3.");
   }
 }
 
@@ -312,7 +325,7 @@ export default async function handler(req, res) {
   const chatId = message.chat.id;
   const userId = String(message.from.id);
   const userName = message.from.first_name || message.from.username || "Aventureiro";
-  const text = message.text.split("@")[0].trim(); // strip @botname
+  const text = message.text.split("@")[0].trim().replace(/^\//, ""); // strip @botname and leading /
 
   // ── /iniciar ──
   if (text === "/iniciar") {
@@ -323,6 +336,7 @@ export default async function handler(req, res) {
     }
     await redisSet(`rpg:session:${chatId}`, {
       status: "waiting", players: [], turn: 0,
+      history: [],
       current_situation: null, current_choices: null,
       choices_made: {}, turn_started_at: null,
     });
@@ -354,7 +368,7 @@ export default async function handler(req, res) {
   }
 
   // ── /comecar ──
-  if (text === "/comecar") {
+  if (text === "/comecar" || text === "/começar") {
     const session = await redisGet(`rpg:session:${chatId}`);
     if (!session || session.status !== "waiting") {
       await sendMessage(chatId, "Não há sessão pronta para começar.");
