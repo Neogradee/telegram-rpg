@@ -433,17 +433,24 @@ export default async function handler(req, res) {
     return res.status(200).send("OK");
   }
 
-  // ── /ajuda ──
-  if (text === "/ajuda") {
+  // ── /ajuda /comandos ──
+  if (text === "/ajuda" || text === "/comandos") {
     await sendMessage(chatId,
-      `Comandos:\n\n` +
-      `/iniciar — inicia uma nova sessão\n` +
-      `/entrar — junta-te e escolhe uma classe\n` +
-      `/comecar — começa a aventura\n` +
-      `/estado — mostra o teu personagem\n` +
-      `/abandonar — termina a sessão atual\n` +
-      `/ajuda — esta lista\n\n` +
-      `Durante o jogo, responde com 1, 2 ou 3 para fazer a tua escolha.`
+      `Comandos disponíveis:\n\n` +
+      `🗺️ /iniciar — inicia uma nova sessão de jogo\n` +
+      `⚔️ /entrar — junta-te à sessão e escolhe uma classe\n` +
+      `▶️ /comecar — começa a aventura (quando o grupo estiver pronto)\n` +
+      `📊 /estado — mostra o teu personagem (PV, stats, inventário)\n` +
+      `🚪 /abandonar — termina a sessão atual\n` +
+      `❓ /comandos — mostra esta lista\n\n` +
+      `Durante o jogo, responde com 1, 2 ou 3 para fazer a tua escolha.\n\n` +
+      `Classes disponíveis:\n` +
+      `⚔️ Guerreiro — tanque, força bruta\n` +
+      `🔮 Mago — frágil mas poderoso\n` +
+      `🗡️ Ladino — furtivo e preciso\n` +
+      `✨ Clérigo — suporte e cura\n` +
+      `🎶 Bardo — versátil e carismático\n` +
+      `🪓 Bárbaro — destruição pura`
     );
     return res.status(200).send("OK");
   }
